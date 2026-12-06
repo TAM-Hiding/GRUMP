@@ -20,6 +20,7 @@ class NewsJob : JobService() {
         stops[params.jobId]=stop
         executor.execute {
             val result=runCatching { process(params.extras.getString("source"),stop) }
+            result.exceptionOrNull()?.let { LocalModel.settings(this).edit().putString("generationStatus",it.message ?: "Processing failed").apply() }
             mainExecutor.execute {
                 if(stops[params.jobId]===stop) {
                     stops.remove(params.jobId)
@@ -51,9 +52,11 @@ class NewsJob : JobService() {
             (!prefs.getBoolean("charge",false) || battery.isCharging)
         if(!LocalModel.file(this).exists() || !allowed()) return
         val ready=store.stories(true)
-        val slots=(20-ready.count { !store.wasViewed(it.url) }).coerceIn(0,prefs.getInt("batch",4))
+        val slots=(20-ready.count { !it.viewed }).coerceIn(0,prefs.getInt("batch",4))
         if(slots==0) return
         val groups=store.stories(false).groupBy { it.source }.values.map { it.iterator() }
+        if(groups.isEmpty()) return
+        val reactions=ready.map { it.comment.lowercase() }.toMutableSet()
         val used=ready.take(20).map { it.title }.toMutableList()
         var attempted=0
         LocalModel.session(this) { handle ->
@@ -65,6 +68,7 @@ class NewsJob : JobService() {
                 store.attempted(story.url)
                 attempted++
                 val answer=LocalModel.reaction(this,handle,story,stop) ?: continue
+                if(!reactions.add(answer.lowercase())) continue
                 val pose=when {
                     Regex("impressive|clever|fixed|finally",RegexOption.IGNORE_CASE).containsMatchIn(answer) -> Expression.IMPRESSED
                     Regex("fee|subscription|profit",RegexOption.IGNORE_CASE).containsMatchIn(answer) -> Expression.ANNOYED
@@ -74,6 +78,7 @@ class NewsJob : JobService() {
                 used+=story.title
             }
         }
+        prefs.edit().putString("generationStatus","Prepared ${reactions.size-ready.map { it.comment.lowercase() }.distinct().size} reactions in $attempted attempts").apply()
         val mgr=AppWidgetManager.getInstance(this)
         GrumpWidgetProvider().onUpdate(this,mgr,mgr.getAppWidgetIds(ComponentName(this,GrumpWidgetProvider::class.java)))
     }

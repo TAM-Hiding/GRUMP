@@ -76,6 +76,7 @@ object LocalModel {
         require(handle!=0L) { "Model initialization failed" }
         try { action(handle) } finally { close(handle) }
     }
+    internal fun decode(handle:Long,prompt:String,stop:AtomicBoolean):String? = generate(handle,prompt.toByteArray(),stop)?.decodeToString()
     fun reaction(ctx: Context, handle:Long, story:Story, stop:AtomicBoolean): String? {
         val p=settings(ctx)
         fun data(s:String)=s.replace("<","‹").replace(">","›")
@@ -86,9 +87,7 @@ object LocalModel {
             "<|im_start|>user\nVolunteer repairs a broken observatory mount. The telescope can track stars again after a gear replacement.<|im_end|>\n<|im_start|>assistant\nOne little gear and the universe holds still long enough for a photograph. I’ll give them that.<|im_end|>\n"+
             "<|im_start|>user\nStorm damage leaves families without shelter. The town has opened a temporary shelter at the public library.<|im_end|>\n<|im_start|>assistant\nA warm place and an unlocked door. Glad the library is there for them.<|im_end|>\n"+
             "<|im_start|>user\n"+org.json.JSONObject().put("publisher",data(story.source)).put("headline",data(story.title)).put("summary",data(story.summary.take(1200))).toString()+"<|im_end|>\n<|im_start|>assistant\n"
-        val output=generate(handle,prompt.toByteArray(),stop)?.decodeToString()?.trim()?.trim('"','“','”') ?: return null
-        val count=output.split(Regex("\\s+")).size
-        val banned=Regex("as an ai|i (?:cannot|can.t) (?:assist|provide|comply)|two-factor authentication|universe holds still|glad the library is there",RegexOption.IGNORE_CASE)
-        return output.takeIf { !banned.containsMatchIn(it) && !story.summary.contains(it,true) && count in 10..words && it.length<=320 && '\n' !in it && !it.contains("<|") && !it.contains("http",true) && !it.equals(story.title,true) }
+        val output=decode(handle,prompt,stop)?.trim()?.trim('"','“','”') ?: return null
+        return output.takeIf { ReactionFilter.accepts(it,story.title,story.summary,words,p.getBoolean("swear",true)) }
     }
 }

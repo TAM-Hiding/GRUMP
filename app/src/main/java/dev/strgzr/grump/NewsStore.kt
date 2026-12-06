@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import java.util.Locale
 
 data class Story(val url: String, val title: String, val summary: String, val source: String,
-    val published: String, val comment: String, val pose: String)
+    val published: String, val comment: String, val pose: String, val viewed:Boolean = false)
 data class Source(val url: String, val name: String, val enabled: Boolean, val last: Long, val status: String)
 
 class NewsStore private constructor(context: Context) : SQLiteOpenHelper(context, "news.db", null, 1) {
@@ -49,13 +49,17 @@ class NewsStore private constructor(context: Context) : SQLiteOpenHelper(context
     }
     fun stories(prepared: Boolean): List<Story> {
         val condition = if(prepared) "s.comment<>''" else "s.comment=''"
-        return readableDatabase.rawQuery("SELECT s.url,s.title,s.summary,f.name,s.published,s.comment,s.pose FROM story s JOIN source f ON f.url=s.source WHERE f.enabled=1 AND $condition ORDER BY s.seen,s.attempt,s.retrieved DESC,s.url LIMIT 120",null).use { c ->
-            buildList { while(c.moveToNext()) add(Story(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6))) }
+        val order=if(prepared) "seen,retrieved DESC,url" else "position,attempt,retrieved DESC,url"
+        val query="""SELECT url,title,summary,name,published,comment,pose,seen FROM (
+            SELECT s.*,f.name,ROW_NUMBER() OVER(PARTITION BY s.source ORDER BY s.attempt,s.retrieved DESC,s.url) AS position
+            FROM story s JOIN source f ON f.url=s.source WHERE f.enabled=1 AND $condition
+        ) ORDER BY $order LIMIT 120"""
+        return readableDatabase.rawQuery(query,null).use { c ->
+            buildList { while(c.moveToNext()) add(Story(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getInt(7)!=0)) }
         }
     }
     fun prepare(url: String, comment: String, pose: Expression) = writableDatabase.execSQL("UPDATE story SET comment=?,pose=? WHERE url=?",arrayOf(comment,pose.name,url))
     fun attempted(url:String) = writableDatabase.execSQL("UPDATE story SET attempt=? WHERE url=?",arrayOf(System.currentTimeMillis(),url))
-    fun wasViewed(url: String): Boolean = readableDatabase.rawQuery("SELECT seen FROM story WHERE url=?",arrayOf(url)).use { it.moveToFirst() && it.getInt(0)!=0 }
     fun viewed(url: String) = writableDatabase.execSQL("UPDATE story SET seen=1 WHERE url=?",arrayOf(url))
     fun regenerate() = writableDatabase.execSQL("UPDATE story SET comment='',seen=0")
     fun trim(limit: Int) = writableDatabase.execSQL("DELETE FROM story WHERE url NOT IN (SELECT url FROM story ORDER BY (url IN (SELECT url FROM story WHERE comment<>'' ORDER BY seen,retrieved DESC LIMIT 20)) DESC,retrieved DESC,url LIMIT ?)", arrayOf(limit))

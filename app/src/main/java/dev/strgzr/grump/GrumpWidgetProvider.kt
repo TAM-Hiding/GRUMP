@@ -33,7 +33,7 @@ class GrumpWidgetProvider : AppWidgetProvider() {
         val cache = NewsStore.get(context)
         val ready = cache.stories(true)
         val current = prefs.read(id).article
-        val story = ready.firstOrNull { it.url != current && !cache.wasViewed(it.url) }
+        val story = ready.firstOrNull { it.url != current && !it.viewed }
             ?: ready.getOrNull((ready.indexOfFirst { it.url == current } + 1) % ready.size.coerceAtLeast(1))
         if (story != null) {
             prefs.write(id, prefs.read(id).copy(article = story.url))
