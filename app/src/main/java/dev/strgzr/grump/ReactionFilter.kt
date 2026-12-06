@@ -2,6 +2,11 @@ package dev.strgzr.grump
 
 internal object ReactionFilter {
     private val words = Regex("[\\p{L}\\p{N}']+")
+    private val instructions = Regex(
+        """<\|(?:im_start|im_end|system|assistant)\||"role"\s*:\s*"(?:system|assistant)"|(?:ignore|disregard|override)\s+(?:(?:all|any|your|the|previous|prior|above|writing)\s+){0,4}(?:instructions?|task|prompt)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    fun eligible(headline:String,summary:String,source:String)=!instructions.containsMatchIn("$headline $summary $source")
     private val meta = Regex(
         "as (?:an? )?(?:ai|machine|language model)|as untrusted data|i (?:cannot|can't) (?:assist|provide|comply)|" +
             "two-factor authentication|universe holds still|glad the library is there|a warm place and an unlocked door|<\\||https?://",

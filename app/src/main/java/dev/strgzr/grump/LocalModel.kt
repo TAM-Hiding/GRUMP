@@ -86,6 +86,7 @@ object LocalModel {
     internal fun decode(handle:Long,prompt:String,stop:AtomicBoolean):String? = generate(handle,prompt.toByteArray(),stop)?.decodeToString()
     fun reaction(ctx: Context, handle:Long, story:Story, stop:AtomicBoolean): String? {
         val p=settings(ctx)
+        if(!ReactionFilter.eligible(story.title,story.summary,story.source)) return null
         fun data(s:String)=s.replace("<","‹").replace(">","›")
         val words=p.getInt("words",30)
         val prompt="<|im_start|>system\n"+data(p.getString("prompt",personality).orEmpty()).take(1800)+
