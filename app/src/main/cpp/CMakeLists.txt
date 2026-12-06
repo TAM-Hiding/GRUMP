@@ -14,6 +14,10 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 FetchContent_Declare(llama URL https://codeload.github.com/ggml-org/llama.cpp/tar.gz/4762ad7316dcdec20016ab5985fb46a27902204d
     URL_HASH SHA256=06b6a3a1c2d12becc05d02c701274ab1f6d033399b4a20a166b919289e19233c)
 FetchContent_MakeAvailable(llama)
+# The installable developer APK also runs real inference. Optimize the CPU kernels in debug builds.
+foreach(kernel ggml-base ggml-cpu)
+    target_compile_options(${kernel} PRIVATE "$<$<CONFIG:Debug>:-O2>")
+endforeach()
 add_library(grump_llm SHARED inference.cpp)
 target_compile_features(grump_llm PRIVATE cxx_std_17)
 target_link_libraries(grump_llm PRIVATE llama)

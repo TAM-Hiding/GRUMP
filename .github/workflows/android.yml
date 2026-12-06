@@ -73,13 +73,15 @@ jobs:
       - name: Prepare model for GRUMP-004 inference verification
         if: github.head_ref == 'feature/grump-004-local-intelligence' || inputs.model_smoke
         run: |
-          curl --fail --location --retry 2 --output "$RUNNER_TEMP/smoke.gguf" https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf
-          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  $RUNNER_TEMP/smoke.gguf" | sha256sum --check
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/smoke.gguf" https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf
+          echo "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  $RUNNER_TEMP/smoke.gguf" | sha256sum --check
       - name: Test real widget host on Android 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
+          ram-size: 4096M
+          disk-size: 6G
           profile: pixel_6
           disable-animations: true
           script: |

@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        LocalModel.cleanInterruptedInstall(this)
         page=savedInstanceState?.getString("page") ?: "Home"
         NewsJob.schedule(this)
         show(page)
@@ -89,15 +90,16 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(this).setItems(arrayOf("Refresh","Rename",if(src.enabled) "Disable" else "Enable","Remove")) { _,i ->
                     when(i) {
                         0 -> NewsJob.schedule(this,true,src.url)
-                        1 -> entry("Source name",src.name) { require(it.isNotBlank()); store.saveSource(src.url,it,src.enabled) }
+                        1 -> entry("Source name",src.name) { require(it.isNotBlank() && it.length<=120) { "Use a name of up to 120 characters" }; store.saveSource(src.url,it,src.enabled); GrumpWidgetProvider.refreshAll(this) }
                         2 -> store.saveSource(src.url,src.name,!src.enabled)
                         3 -> store.remove(src.url)
                     }
+                    GrumpWidgetProvider.refreshAll(this)
                     show(page)
                 }.show()
             }
         }
-        button("Restore default sources") { store.restoreDefaults(); show(page) }
+        button("Restore default sources") { store.restoreDefaults(); GrumpWidgetProvider.refreshAll(this); show(page) }
     }
     private fun toggle(key:String,title:String,initial:Boolean) {
         box.addView(CheckBox(this).apply {
@@ -139,7 +141,7 @@ class MainActivity : Activity() {
                 }.start()
             }.show()
         }
-        button("Regenerate cached commentary") { confirm("Clear prepared reactions and generate new ones?") { store.regenerate(); NewsJob.schedule(this,true) } }
+        button("Regenerate cached commentary") { confirm("Clear prepared reactions and generate new ones?") { store.regenerate(); GrumpWidgetProvider.refreshAll(this); NewsJob.schedule(this,true) } }
     }
     private fun settings() {
         number("hours","Refresh interval in hours",4,1..168)

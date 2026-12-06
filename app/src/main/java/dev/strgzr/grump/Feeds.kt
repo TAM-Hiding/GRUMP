@@ -11,7 +11,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 object Feeds {
     fun address(raw: String): URI = URI(raw.trim()).normalize().also {
-        require(it.scheme.equals("https",true) && !it.host.isNullOrBlank() && it.userInfo == null) { "Enter an HTTPS website or feed address." }
+        require(raw.length<=8192 && it.scheme.equals("https",true) && !it.host.isNullOrBlank() && it.userInfo == null) { "Enter an HTTPS website or feed address." }
     }
     private fun fetch(start: URI): Pair<URI, String> {
         var uri = start
@@ -72,7 +72,7 @@ object Feeds {
                 val url=runCatching { address(base.resolve(link.trim()).toString()).toString() }.getOrNull() ?: continue
                 fun clean(s:String)=Html.fromHtml(s.take(16000),Html.FROM_HTML_MODE_COMPACT).toString().replace(Regex("\\s+")," ").trim()
                 val title=clean(value("title")).take(400)
-                if(title.isNotEmpty()) add(Story(url,title,clean(value("summary").ifBlank { value("description") }.ifBlank { value("content") }).take(1600),sourceUrl,value("published").ifBlank { value("pubDate") }.ifBlank { value("updated") },"","IDLE"))
+                if(title.isNotEmpty()) add(Story(url,title,clean(value("summary").ifBlank { value("description") }.ifBlank { value("content") }).take(1600),sourceUrl,value("published").ifBlank { value("pubDate") }.ifBlank { value("updated") }.take(128),"","IDLE"))
             }
         }
     }

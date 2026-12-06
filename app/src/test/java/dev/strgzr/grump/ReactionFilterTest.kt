@@ -15,6 +15,7 @@ class ReactionFilterTest {
         val answer="Well shit, someone finally brought a spare battery to the meeting."
         assertTrue(ReactionFilter.accepts(answer,"Battery replaced","",40,true))
         assertFalse(ReactionFilter.accepts(answer,"Battery replaced","",40,false))
+        assertFalse(ReactionFilter.accepts("Public safety review and a new sign: now we know.","Fatal crossing collision","Officials scheduled a public safety review.",40,true))
         assertFalse(ReactionFilter.accepts(answer,"Families displaced by flood","",40,true))
     }
 }

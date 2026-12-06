@@ -62,6 +62,11 @@ class GrumpWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        fun refreshAll(context:Context) {
+            val manager=AppWidgetManager.getInstance(context)
+            val ids=manager.getAppWidgetIds(ComponentName(context,GrumpWidgetProvider::class.java))
+            GrumpWidgetProvider().onUpdate(context,manager,ids)
+        }
         const val ACTION_POKE = "dev.strgzr.grump.POKE"
 
         internal fun views(context: Context, id: Int, size: SizeF = SizeF(160f, 220f), stories:List<Story> = NewsStore.get(context).stories(true)): RemoteViews {

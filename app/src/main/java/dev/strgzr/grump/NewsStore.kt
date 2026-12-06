@@ -29,7 +29,7 @@ class NewsStore private constructor(context: Context) : SQLiteOpenHelper(context
         buildList { while(c.moveToNext()) add(Source(c.getString(0),c.getString(1),c.getInt(2)!=0,c.getLong(3),c.getString(4))) }
     }
     fun saveSource(url: String, name: String, enabled: Boolean) {
-        writableDatabase.execSQL("INSERT INTO source(url,name,enabled) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET name=excluded.name,enabled=excluded.enabled",arrayOf(url,name,if(enabled) 1 else 0))
+        writableDatabase.execSQL("INSERT INTO source(url,name,enabled) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET name=excluded.name,enabled=excluded.enabled",arrayOf<Any>(url,name.take(120),if(enabled) 1 else 0))
     }
     fun remove(url: String) {
         val db=writableDatabase
@@ -40,12 +40,12 @@ class NewsStore private constructor(context: Context) : SQLiteOpenHelper(context
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
-    fun status(url: String, message: String, success: Boolean) = writableDatabase.execSQL("UPDATE source SET status=?, last=CASE WHEN ?=1 THEN ? ELSE last END WHERE url=?", arrayOf(message,if(success) 1 else 0,System.currentTimeMillis(),url))
+    fun status(url: String, message: String, success: Boolean) = writableDatabase.execSQL("UPDATE source SET status=?, last=CASE WHEN ?=1 THEN ? ELSE last END WHERE url=?", arrayOf<Any>(message,if(success) 1 else 0,System.currentTimeMillis(),url))
     fun insert(story: Story) {
         val key = story.title.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+")," ").trim()
         if (key.isBlank()) return
         writableDatabase.execSQL("INSERT OR IGNORE INTO story(url,title,summary,source,published,retrieved,headline) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM source WHERE url=? AND enabled=1)",
-            arrayOf(story.url,story.title,story.summary,story.source,story.published,System.currentTimeMillis(),key,story.source))
+            arrayOf<Any>(story.url,story.title,story.summary,story.source,story.published,System.currentTimeMillis(),key,story.source))
     }
     fun stories(prepared: Boolean): List<Story> {
         val condition = if(prepared) "s.comment<>''" else "s.comment=''"
@@ -59,7 +59,7 @@ class NewsStore private constructor(context: Context) : SQLiteOpenHelper(context
         }
     }
     fun prepare(url: String, comment: String, pose: Expression) = writableDatabase.execSQL("UPDATE story SET comment=?,pose=? WHERE url=?",arrayOf(comment,pose.name,url))
-    fun attempted(url:String) = writableDatabase.execSQL("UPDATE story SET attempt=? WHERE url=?",arrayOf(System.currentTimeMillis(),url))
+    fun attempted(url:String) = writableDatabase.execSQL("UPDATE story SET attempt=? WHERE url=?",arrayOf<Any>(System.currentTimeMillis(),url))
     fun viewed(url: String) = writableDatabase.execSQL("UPDATE story SET seen=1 WHERE url=?",arrayOf(url))
     fun regenerate() = writableDatabase.execSQL("UPDATE story SET comment='',seen=0")
     fun trim(limit: Int) = writableDatabase.execSQL("DELETE FROM story WHERE url NOT IN (SELECT url FROM story ORDER BY (url IN (SELECT url FROM story WHERE comment<>'' ORDER BY seen,retrieved DESC LIMIT 20)) DESC,retrieved DESC,url LIMIT ?)", arrayOf(limit))

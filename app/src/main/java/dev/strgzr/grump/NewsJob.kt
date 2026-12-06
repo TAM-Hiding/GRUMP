@@ -57,7 +57,7 @@ class NewsJob : JobService() {
         val groups=store.stories(false).groupBy { it.source }.values.map { it.iterator() }
         if(groups.isEmpty()) return
         val reactions=ready.map { it.comment.lowercase() }.toMutableSet()
-        val used=ready.take(20).map { it.title }.toMutableList()
+        val used=ready.map { it.title }.toMutableList()
         var attempted=0
         LocalModel.session(this) { handle ->
             while(attempted<slots && groups.any { it.hasNext() }) for(group in groups) {
@@ -91,8 +91,10 @@ class NewsJob : JobService() {
         }
         fun schedule(ctx:Context, manual:Boolean=false, source:String?=null) {
             val p=LocalModel.settings(ctx)
+            val network=android.net.NetworkRequest.Builder().addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            if(p.getBoolean("wifi",true)) network.addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
             val job=JobInfo.Builder(if(manual && source!=null) 1000+(source.hashCode() and 0x3fffffff) else if(manual) 402 else 401,ComponentName(ctx,NewsJob::class.java))
-                .setRequiredNetworkType(if(p.getBoolean("wifi",true)) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
+                .setRequiredNetwork(network.build())
             if(manual) job.setExtras(PersistableBundle().apply { putString("source",source) })
             else job.setPersisted(true).setPeriodic(p.getInt("hours",4)*3600000L)
             val scheduler=ctx.getSystemService(JobScheduler::class.java)

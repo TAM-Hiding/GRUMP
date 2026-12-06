@@ -25,6 +25,12 @@ object LocalModel {
     private external fun open(path: String): Long
     private external fun close(handle: Long)
     private external fun generate(handle: Long, prompt: ByteArray, cancelled: AtomicBoolean): ByteArray?
+    private var cleaned=false
+    @Synchronized fun cleanInterruptedInstall(ctx:Context) {
+        if(cleaned) return
+        File(ctx.noBackupFilesDir,"grump-model.part").delete()
+        cleaned=true
+    }
     fun file(ctx:Context) = File(ctx.noBackupFilesDir,"grump-model.gguf")
     fun settings(ctx:Context) = ctx.getSharedPreferences("grump_news",Context.MODE_PRIVATE)
     fun download(ctx: Context, weights:Weights): InputStream {
@@ -34,6 +40,7 @@ object LocalModel {
         return URL(weights.url).openConnection().apply { connectTimeout=15000; readTimeout=20000 }.getInputStream()
     }
     fun install(ctx:Context, weights:Weights, stream:()->InputStream) {
+        cleanInterruptedInstall(ctx)
         check(installing.compareAndSet(false,true)) { "Installation already running" }
         val size=weights.size
         val target=file(ctx)
