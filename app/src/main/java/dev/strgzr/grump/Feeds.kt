@@ -52,6 +52,9 @@ object Feeds {
             base=found.first
             body=found.second
         }
+        return parse(base,body,source.url)
+    }
+    internal fun parse(base:URI, body:String, sourceUrl:String):List<Story> {
         require(!Regex("<!(DOCTYPE|ENTITY)",RegexOption.IGNORE_CASE).containsMatchIn(body)) { "Unsupported feed declaration" }
         val builder = DocumentBuilderFactory.newInstance().apply { isNamespaceAware=true; isExpandEntityReferences=false }.newDocumentBuilder()
         builder.setEntityResolver { _,_ -> error("External XML references are disabled") }
@@ -69,7 +72,7 @@ object Feeds {
                 val url=runCatching { address(base.resolve(link.trim()).toString()).toString() }.getOrNull() ?: continue
                 fun clean(s:String)=Html.fromHtml(s.take(16000),Html.FROM_HTML_MODE_COMPACT).toString().replace(Regex("\\s+")," ").trim()
                 val title=clean(value("title")).take(400)
-                if(title.isNotEmpty()) add(Story(url,title,clean(value("summary").ifBlank { value("description") }.ifBlank { value("content") }).take(1600),source.url,value("published").ifBlank { value("pubDate") }.ifBlank { value("updated") },"","IDLE"))
+                if(title.isNotEmpty()) add(Story(url,title,clean(value("summary").ifBlank { value("description") }.ifBlank { value("content") }).take(1600),sourceUrl,value("published").ifBlank { value("pubDate") }.ifBlank { value("updated") },"","IDLE"))
             }
         }
     }

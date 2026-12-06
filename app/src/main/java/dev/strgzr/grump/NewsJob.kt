@@ -90,7 +90,11 @@ class NewsJob : JobService() {
                 .setRequiredNetworkType(if(p.getBoolean("wifi",true)) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
             if(manual) job.setExtras(PersistableBundle().apply { putString("source",source) })
             else job.setPersisted(true).setPeriodic(p.getInt("hours",4)*3600000L)
-            ctx.getSystemService(JobScheduler::class.java).schedule(job.build())
+            val scheduler=ctx.getSystemService(JobScheduler::class.java)
+            val requested=job.build()
+            val active=scheduler.getPendingJob(requested.id)
+            if(!manual && active?.intervalMillis==requested.intervalMillis && active.requiredNetwork==requested.requiredNetwork) return
+            scheduler.schedule(requested)
         }
     }
 }

@@ -31,13 +31,21 @@ class NewsStore private constructor(context: Context) : SQLiteOpenHelper(context
     fun saveSource(url: String, name: String, enabled: Boolean) {
         writableDatabase.execSQL("INSERT INTO source(url,name,enabled) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET name=excluded.name,enabled=excluded.enabled",arrayOf(url,name,if(enabled) 1 else 0))
     }
-    fun remove(url: String) = writableDatabase.execSQL("DELETE FROM source WHERE url=?",arrayOf(url))
+    fun remove(url: String) {
+        val db=writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM story WHERE source=?",arrayOf(url))
+            db.execSQL("DELETE FROM source WHERE url=?",arrayOf(url))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
     fun status(url: String, message: String, success: Boolean) = writableDatabase.execSQL("UPDATE source SET status=?, last=CASE WHEN ?=1 THEN ? ELSE last END WHERE url=?", arrayOf(message,if(success) 1 else 0,System.currentTimeMillis(),url))
     fun insert(story: Story) {
         val key = story.title.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+")," ").trim()
         if (key.isBlank()) return
-        writableDatabase.execSQL("INSERT OR IGNORE INTO story(url,title,summary,source,published,retrieved,headline) VALUES(?,?,?,?,?,?,?)",
-            arrayOf(story.url,story.title,story.summary,story.source,story.published,System.currentTimeMillis(),key))
+        writableDatabase.execSQL("INSERT OR IGNORE INTO story(url,title,summary,source,published,retrieved,headline) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM source WHERE url=? AND enabled=1)",
+            arrayOf(story.url,story.title,story.summary,story.source,story.published,System.currentTimeMillis(),key,story.source))
     }
     fun stories(prepared: Boolean): List<Story> {
         val condition = if(prepared) "s.comment<>''" else "s.comment=''"
@@ -50,7 +58,7 @@ class NewsStore private constructor(context: Context) : SQLiteOpenHelper(context
     fun wasViewed(url: String): Boolean = readableDatabase.rawQuery("SELECT seen FROM story WHERE url=?",arrayOf(url)).use { it.moveToFirst() && it.getInt(0)!=0 }
     fun viewed(url: String) = writableDatabase.execSQL("UPDATE story SET seen=1 WHERE url=?",arrayOf(url))
     fun regenerate() = writableDatabase.execSQL("UPDATE story SET comment='',seen=0")
-    fun trim(limit: Int) = writableDatabase.execSQL("DELETE FROM story WHERE url NOT IN (SELECT url FROM story ORDER BY (comment<>'') DESC,seen,retrieved DESC,url LIMIT ?)", arrayOf(limit))
+    fun trim(limit: Int) = writableDatabase.execSQL("DELETE FROM story WHERE url NOT IN (SELECT url FROM story ORDER BY (url IN (SELECT url FROM story WHERE comment<>'' ORDER BY seen,retrieved DESC LIMIT 20)) DESC,retrieved DESC,url LIMIT ?)", arrayOf(limit))
     companion object {
         @Volatile private var instance: NewsStore? = null
         fun get(context: Context): NewsStore = instance ?: synchronized(this) {

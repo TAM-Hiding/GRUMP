@@ -152,12 +152,18 @@ class MainActivity : Activity() {
     }
     private fun modelStatus():String {
         val file=LocalModel.file(this)
-        return "${if(file.exists()) "Installed: ${LocalModel.name} · ${file.length()} bytes" else "No model installed"}\nAvailable: ${filesDir.usableSpace/1000000} MB\n${LocalModel.progress}"
+        return "${if(file.exists()) "Installed: ${LocalModel.installed(this)?.name ?: "Unknown"} · ${file.length()} bytes" else "No model installed"}\nAvailable: ${filesDir.usableSpace/1000000} MB\n${LocalModel.progress}"
     }
     private fun model() {
         status=label(modelStatus())
-        label("${LocalModel.name} · Apache 2.0 · ${LocalModel.size/1000000} MB. The official GGUF is checked against its SHA-256 before activation.")
-        button("Download model") { confirm("Download ${LocalModel.size/1000000} MB from Hugging Face? Available: ${filesDir.usableSpace/1000000} MB.") { install { LocalModel.download(applicationContext) } } }
+        val weights=LocalModel.selected(this)
+        button("Choose weights · ${weights.name}") {
+            AlertDialog.Builder(this).setItems(LocalModel.models.map { "${it.name} · ${it.size/1000000} MB" }.toTypedArray()) { _,i ->
+                prefs.edit().putInt("weight",i).apply(); show(page)
+            }.show()
+        }
+        label("${weights.name} · Apache 2.0 · ${weights.size/1000000} MB. The official GGUF is checked against its SHA-256 before activation.")
+        button("Download model") { confirm("Download ${weights.size/1000000} MB from Hugging Face? Available: ${filesDir.usableSpace/1000000} MB.") { install(weights) { LocalModel.download(applicationContext,weights) } } }
         button("Import matching GGUF") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="*/*"; addCategory(Intent.CATEGORY_OPENABLE) },71) }
         button("Cancel installation") { LocalModel.cancelInstall.set(true) }
         button("Delete model") { confirm("Delete installed weights? Cached reactions will remain available.") {
@@ -165,16 +171,16 @@ class MainActivity : Activity() {
             else { LocalModel.file(this).delete(); LocalModel.progress=""; show(page) }
         } }
     }
-    private fun install(stream:()->java.io.InputStream) {
+    private fun install(weights:LocalModel.Weights,stream:()->java.io.InputStream) {
         val ctx=applicationContext
         Thread {
-            runCatching { LocalModel.install(ctx,stream); NewsJob.schedule(ctx,true) }.onFailure { LocalModel.progress=it.message ?: "Installation failed" }
+            runCatching { LocalModel.install(ctx,weights,stream); NewsJob.schedule(ctx,true) }.onFailure { LocalModel.progress=it.message ?: "Installation failed" }
         }.start()
     }
     @Deprecated("Android activity result callback")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
         val uri=data?.data ?: return
-        if(requestCode==71 && resultCode==RESULT_OK) install { requireNotNull(contentResolver.openInputStream(uri)) }
+        if(requestCode==71 && resultCode==RESULT_OK) install(LocalModel.selected(this)) { requireNotNull(contentResolver.openInputStream(uri)) }
     }
 }
