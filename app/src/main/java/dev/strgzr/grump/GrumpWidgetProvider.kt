@@ -12,6 +12,8 @@ import android.widget.RemoteViews
 import android.util.SizeF
 
 class GrumpWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context: Context) { NewsJob.schedule(context) }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { render(context, manager, it) }
     }
@@ -28,6 +30,17 @@ class GrumpWidgetProvider : AppWidgetProvider() {
         // Reject deleted/foreign IDs before touching preferences.
         if (manager.getAppWidgetInfo(id)?.provider != ComponentName(context, GrumpWidgetProvider::class.java)) return
         val prefs = GrumpPreferences(context)
+        val cache = NewsStore.get(context)
+        val ready = cache.stories(true)
+        val current = prefs.read(id).article
+        val story = ready.firstOrNull { it.url != current && !cache.wasViewed(it.url) }
+            ?: ready.getOrNull((ready.indexOfFirst { it.url == current } + 1) % ready.size.coerceAtLeast(1))
+        if (story != null) {
+            prefs.write(id, prefs.read(id).copy(article = story.url))
+            cache.viewed(story.url)
+            render(context, manager, id)
+            return
+        }
         val previous = prefs.read(id)
         val nextIndex = CommentEngine.nextIndex(previous.commentIndex)
         val expression = Expression.forComment(CommentEngine.comments[nextIndex], Expression.entries[previous.expression])
@@ -51,10 +64,12 @@ class GrumpWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_POKE = "dev.strgzr.grump.POKE"
 
-        internal fun views(context: Context, id: Int, size: SizeF = SizeF(160f, 220f)): RemoteViews {
+        internal fun views(context: Context, id: Int, size: SizeF = SizeF(160f, 220f), stories:List<Story> = NewsStore.get(context).stories(true)): RemoteViews {
             val state = GrumpPreferences(context).read(id)
-            val expression = Expression.entries[state.expression]
-            val comment = CommentEngine.comments.getOrNull(state.commentIndex)?.text ?: context.getString(R.string.idle_comment)
+            val story = stories.firstOrNull { it.url == state.article } ?: stories.firstOrNull()
+            if (story != null && story.url != state.article) GrumpPreferences(context).write(id,state.copy(article=story.url))
+            val expression = story?.let { Expression.valueOf(it.pose) } ?: Expression.entries[state.expression]
+            val comment = story?.comment ?: CommentEngine.comments.getOrNull(state.commentIndex)?.text ?: context.getString(R.string.idle_comment)
             val poke = Intent(context, GrumpWidgetProvider::class.java).apply {
                 action = ACTION_POKE
                 data = Uri.parse("grump://widget/$id/poke")
@@ -67,6 +82,22 @@ class GrumpWidgetProvider : AppWidgetProvider() {
                 setContentDescription(R.id.creature, context.getString(R.string.grump_reaction, expression.description))
                 setOnClickPendingIntent(R.id.widget_root, pending)
                 setOnClickPendingIntent(R.id.creature, pending)
+                if(story != null) {
+                    val reader = Intent(context, ArticleActivity::class.java).apply {
+                        data = Uri.parse(story.url)
+                        putExtra("headline",story.title)
+                        putExtra("source",story.source)
+                        putExtra("published",story.published)
+                        putExtra("summary",story.summary)
+                        putExtra("reaction",story.comment)
+                    }
+                    val open = PendingIntent.getActivity(context,id,reader,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    setOnClickPendingIntent(R.id.bubble,open)
+                    setContentDescription(R.id.bubble,"Read article from ${story.source}")
+                } else {
+                    setOnClickPendingIntent(R.id.bubble,pending)
+                    setContentDescription(R.id.bubble,"GRUMP’s offline remark")
+                }
             }
         }
 
@@ -76,7 +107,8 @@ class GrumpWidgetProvider : AppWidgetProvider() {
             val variants = sizes?.takeIf { it.isNotEmpty() }?.distinct()?.take(16)
                 ?: listOf(SizeF(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160).toFloat(),
                     options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 220).toFloat()))
-            manager.updateAppWidget(id, RemoteViews(variants.associateWith { views(context, id, it) }))
+            val stories=NewsStore.get(context).stories(true)
+            manager.updateAppWidget(id, RemoteViews(variants.associateWith { views(context, id, it, stories) }))
         }
     }
 }
