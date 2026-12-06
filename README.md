@@ -1,16 +1,16 @@
-# GRUMP — v0.3.0
+# GRUMP — v0.4.0
 
 **General Response Unit for Media Pessimism.** A small, disappointed goblin who lives on your Android home screen and judges humanity when poked.
 
-## What works
+## Read the news with GRUMP
 
-- Native Kotlin home-screen widget, approximately 2×3 cells; resizable in both directions.
-- Approved ink-and-watercolor goblin PNGs: idle, annoyed, exasperated, suspicious, reluctantly impressed, and unimpressed.
-- Tap the creature or bubble for one of **100 unique offline comments**, with no immediate repeats.
-- Technology, politics, corporate nonsense, science, humanity, and existential despair.
-- Independent saved comment and expression for each widget; restored when Android updates/recreates it.
-- No permissions, network access, accounts, ads, telemetry, polling, or runtime cloud dependencies.
-- Minimal app containing installation and widget instructions.
+Open **Sources** to manage publishers or add an HTTPS website or feed. **Home → Refresh news** queues a retrieval. Under **Model**, choose the weights and confirm the download size, or import the matching GGUF. Installation verifies SHA-256 and loads the new file before replacing the previous model. Weights live in the app’s private storage across same-signature updates. Android removes them on uninstall.
+
+The default candidate is Qwen2.5 1.5B Instruct Q4_K_M, a 1.12 GB download. A 491 MB Qwen option is available. Both use local CPU inference. A prepared reaction stays available offline. Tap the character to advance and tap the news bubble to open the matching article. With an empty queue, GRUMP uses his original 100 offline comments.
+
+**Personality** offers a full prompt editor, preview, grumpiness, profanity and length. **Settings** controls refresh, charging, Wi-Fi, battery and session limits. The default refresh interval is four hours. Android chooses when eligible jobs actually run. Widget instances share the prepared stories and remember their own selections. The native app has no ads, account or telemetry. Publisher pages can have their own ads and access requirements.
+
+See the [model comparison](docs/benchmark/README.md) and [Pixel acceptance procedure](docs/GRUMP-004.md).
 
 ## Get the APK on your phone
 
@@ -30,7 +30,7 @@ These are debug builds signed with the build runner's disposable debug key. Diff
 
 ## Build and validation
 
-JDK 17, Android SDK platform 36 / build tools 36.0.0, AGP 8.13.0, Kotlin 2.2.10, Gradle 8.13. The standard Gradle wrapper is committed with a distribution checksum; no local Gradle installation is required.
+NDK 27.0.12077973, CMake 3.22.1, JDK 17, Android SDK platform 36 / build tools 36.0.0, AGP 8.13.0, Kotlin 2.2.10, Gradle 8.13. The standard Gradle wrapper is committed with a distribution checksum; no local Gradle installation is required.
 
 ```sh
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
@@ -49,19 +49,11 @@ Physical Pixel installation, launcher appearance, resizing, and offline interact
 
 ## Architecture and limits
 
-`GrumpWidgetProvider` handles explicit immutable per-widget PendingIntents and RemoteViews. `GrumpPreferences` owns state by widget ID, removes it on deletion, and remaps IDs on restore. `CommentEngine` is a pure local text source, separated from the renderer for later text providers. There are no services, scheduled jobs, or periodic widget updates.
+`GrumpWidgetProvider` handles explicit immutable per-widget PendingIntents and RemoteViews. `GrumpPreferences` owns state by widget ID, removes it on deletion, and remaps IDs on restore. `CommentEngine` is a pure local text source, separated from the renderer for later text providers. NewsJob schedules bounded feed retrieval and model sessions. NewsStore persists source state, stories and prepared reactions in SQLite. The widget tap path reads cached data. The reader opens a publisher only on request.
 
 Minimum Android 12 (API 31); compile/target Android 16 (API 36). Android 15–17 are intended, but Android 17 and the Pixel launcher require physical verification. Launcher grid dimensions vary; requested 2×3 sizing is a hint, and the minimum readable dimensions can require more cells on some grids. Bubble text auto-sizes; enlarge the widget if you prefer larger lettering. RTL layout is supported, but text is English only.
 
 The speech bubble stays visible until the next tap. Expressions respond to comment categories, with rare reluctant admiration for three positive comments and no immediate pose repeats. The exasperated portrait supplies the visual sigh; there is no audio or timed animation. Reboot/update retains saved moods; uninstall clears them. Android backup is disabled.
-
-## Roadmap (not implemented)
-
-- **Future news release:** opt-in RSS feeds, headline cache, categories, offline fallback (not part of v0.3.0 artwork integration).
-- **Future expanded app:** investigate Gemini Nano via AICore / ML Kit GenAI, checking device support and foreground/API restrictions. Supply short headline-based comments to the renderer; keep local fallback. Cloud inference only with explicit user opt-in.
-- **v0.4:** extra expressions, optional idle behaviors, adjustable sarcasm, voice/sighs, more interactions.
-
-Build the smallest reliable version first. Do not overengineer the little bastard.
 
 ## Approved character assets
 
@@ -79,9 +71,7 @@ lean is naturally wider and shorter. Text auto-sizes from 7–13sp; longer comme
 in a narrow widget require smaller lettering. Widen the widget if needed.
 
 Android 12+ responsive RemoteViews render the launcher-provided sizes, including
-orientation changes. Offline comment selection, tap behavior, six saved mood IDs,
-and independent widget state are unchanged. No new permissions or background work.
-The future expanded app is not implemented.
+orientation changes. The six saved mood IDs remain compatible with previous versions.
 
 CI exports Android-rendered light/dark previews of all six poses at three sizes
 inside `GRUMP-widget-test-reports`. Physical Pixel acceptance is still required:

@@ -4,6 +4,11 @@ on:
     branches: [main, 'feat/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      model_smoke:
+        description: Run the checksum-pinned local inference smoke test
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -65,11 +70,18 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Prepare model for GRUMP-004 inference verification
+        if: github.head_ref == 'feature/grump-004-local-intelligence' || inputs.model_smoke
+        run: |
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/smoke.gguf" https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf
+          echo "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  $RUNNER_TEMP/smoke.gguf" | sha256sum --check
       - name: Test real widget host on Android 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
+          ram-size: 4096M
+          disk-size: 6G
           profile: pixel_6
           disable-animations: true
           script: |
@@ -78,6 +90,7 @@ jobs:
             adb shell appwidget grantbind --package dev.strgzr.grump
             ./gradlew --no-daemon :app:connectedDebugAndroidTest
             adb pull /data/local/tmp/grump-widget-previews app/build/widget-previews
+            bash scripts/emulator_model_smoke.sh
       - name: Upload emulator reports
         if: always()
         uses: actions/upload-artifact@v4

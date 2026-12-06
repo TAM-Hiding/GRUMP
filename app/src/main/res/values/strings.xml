@@ -1,8 +1,8 @@
 <resources>
     <string name="app_name">GRUMP</string>
-    <string name="widget_description">A small, disappointed goblin. Tap for offline sarcasm.</string>
+    <string name="widget_description">GRUMP reads the news and reacts. Tap him for another story.</string>
     <string name="idle_comment">I was enjoying the silence.</string>
     <string name="poke_grump">Poke GRUMP for another comment</string>
     <string name="grump_reaction">GRUMP, %1$s. Tap for another comment.</string>
-    <string name="instructions">General Response Unit for Media Pessimism\n\nv0.3.0 · Offline and unimpressed\n\n1. Return to your home screen.\n2. Long-press an empty area and choose Widgets.\n3. Find GRUMP and drag him home.\n4. Tap him. Regret interrupting him.\n\nResize by long-pressing the widget and dragging its handles. If you use large text, give him extra room.\n\n100 comments. No account. No internet. No background polling. Each GRUMP has his own mood.\n\nHis bubble stays until you poke him again. He has nowhere else to be.</string>
+    <string name="instructions">General Response Unit for Media Pessimism\n\nChoose your sources and install a local model to prepare news reactions. Add GRUMP through your launcher’s Widgets menu. Tap him for another reaction, or tap a news bubble to read the story.\n\nEach widget remembers its own story. Resize using the launcher handles.</string>
 </resources>
